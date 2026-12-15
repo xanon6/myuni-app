@@ -13,7 +13,11 @@ A personal university-life companion app built with Flutter.
 - Exit confirmation with thanks and farewell greeting
 
 ## Important status
-This is an early UI foundation, not a finished app. Data persistence, PDF import/viewing, AI APIs, YouTube search, notifications, backup, biometric security and full feature workflows still need to be implemented and tested in later phases. The app does not currently store or upload PDFs.
+The app now includes an offline-first local data foundation, encrypted local storage, PIN and biometric app locking, account data deletion, PDF/document import, AI provider configuration, YouTube search, academic tools, finance, planner and event workflows.
+
+AI and YouTube require API keys. Add them under **Profile, PIN & API** in the app; keys are stored only in local encrypted app data and are never committed to the repository.
+
+Notification scheduling, cloud sync and a secure production backend are infrastructure features that still require provider configuration and device-level testing.
 
 ## Requirements
 - Flutter SDK (stable)
