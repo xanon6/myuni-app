@@ -12,7 +12,7 @@ class LocalStore {
   static File get _file =>
       File('${Directory.systemTemp.path}/myuni_app_store.json');
 
-  static Future> read() async {
+  static Future<Map<String, dynamic>> read() async {
     try {
       if (await _file.exists()) {
         final raw = await _file.readAsString();
@@ -50,48 +50,48 @@ class _MyUniAppState extends State<MyUniApp> {
   String section = 'Section B';
   String university = 'USTC';
 
-  List> courses = [
+  List<Map<String, dynamic>> courses = [
     {'code': 'EEE-201', 'title': 'Electrical Circuits II', 'credits': 3.0},
     {'code': 'MATH-203', 'title': 'Differential Equations', 'credits': 3.0},
   ];
 
-  List> routines = [
+  List<Map<String, dynamic>> routines = [
     {'day': 'Sun', 'time': '09:00 AM', 'subject': 'Electrical Circuits II', 'room': '302'},
     {'day': 'Mon', 'time': '10:30 AM', 'subject': 'Differential Equations', 'room': '204'},
   ];
 
-  List> attendance = [
+  List<Map<String, dynamic>> attendance = [
     {'course': 'Electrical Circuits II', 'present': 18, 'total': 20},
     {'course': 'Differential Equations', 'present': 15, 'total': 18},
   ];
 
-  List> assignments = [
+  List<Map<String, dynamic>> assignments = [
     {'title': 'Circuit Lab Report', 'course': 'EEE-201', 'due': 'Tomorrow', 'done': false},
   ];
 
-  List> exams = [
+  List<Map<String, dynamic>> exams = [
     {'title': 'Midterm Exam', 'course': 'EEE-201', 'gpa': 3.75, 'credits': 3.0},
   ];
 
-  List> notes = [
+  List<Map<String, dynamic>> notes = [
     {'title': 'Thevenin & Circuit Note', 'private': false, 'body': 'Open load -> find Vth -> find Rth -> IL = Vth / (Rth + RL).'},
     {'title': 'Private Vault Note', 'private': true, 'body': 'Protected personal note.'},
   ];
 
-  List> expenses = [
+  List<Map<String, dynamic>> expenses = [
     {'title': 'Monthly Budget', 'amount': 8000.0, 'kind': 'budget'},
     {'title': 'Food & Transport', 'amount': 700.0, 'kind': 'expense'},
   ];
 
-  List> tasks = [
+  List<Map<String, dynamic>> tasks = [
     {'title': 'Complete study & lab review', 'done': false},
   ];
 
-  List> events = [
+  List<Map<String, dynamic>> events = [
     {'title': 'University Seminar & Club Event', 'date': 'This Friday'},
   ];
 
-  List> chat = [
+  List<Map<String, dynamic>> chat = [
     {'from': 'ai', 'text': 'হ্যালো! আমি MyUni AI Tutor। পড়াশোনার যেকোনো প্রশ্ন লিখুন।'},
   ];
 
@@ -114,31 +114,49 @@ class _MyUniAppState extends State<MyUniApp> {
         section = data['section'] ?? section;
         university = data['university'] ?? university;
         if (data['courses'] is List) {
-          courses = List>.from(data['courses']);
+          courses = (data['courses'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList();
         }
         if (data['routines'] is List) {
-          routines = List>.from(data['routines']);
+          routines = (data['routines'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList();
         }
         if (data['attendance'] is List) {
-          attendance = List>.from(data['attendance']);
+          attendance = (data['attendance'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList();
         }
         if (data['assignments'] is List) {
-          assignments = List>.from(data['assignments']);
+          assignments = (data['assignments'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList();
         }
         if (data['exams'] is List) {
-          exams = List>.from(data['exams']);
+          exams = (data['exams'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList();
         }
         if (data['notes'] is List) {
-          notes = List>.from(data['notes']);
+          notes = (data['notes'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList();
         }
         if (data['expenses'] is List) {
-          expenses = List>.from(data['expenses']);
+          expenses = (data['expenses'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList();
         }
         if (data['tasks'] is List) {
-          tasks = List>.from(data['tasks']);
+          tasks = (data['tasks'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList();
         }
         if (data['events'] is List) {
-          events = List>.from(data['events']);
+          events = (data['events'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList();
         }
       });
     }
