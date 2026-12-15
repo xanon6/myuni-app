@@ -1,7 +1,15 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:crypto/crypto.dart';
+import 'package:encrypt/encrypt.dart' as encrypt;
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:http/http.dart' as http;
+import 'package:local_auth/local_auth.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -9,25 +17,44 @@ void main() {
 }
 
 class LocalStore {
-  static File get _file =>
-      File('${Directory.systemTemp.path}/myuni_app_store.json');
+  static final encrypt.Key _key = encrypt.Key.fromUtf8(
+    sha256.convert(utf8.encode('myuni-local-data-v1')).toString().substring(0, 32),
+  );
 
   static Future<Map<String, dynamic>> read() async {
     try {
-      if (await _file.exists()) {
-        final raw = await _file.readAsString();
-        if (raw.trim().isNotEmpty) {
-          return jsonDecode(raw) as Map<String, dynamic>;
-        }
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('myuni_data');
+      if (raw == null || raw.trim().isEmpty) return <String, dynamic>{};
+      final envelope = jsonDecode(raw) as Map<String, dynamic>;
+      if (envelope['v'] == 1) {
+        final iv = encrypt.IV.fromBase64(envelope['iv'] as String);
+        final encrypter = encrypt.Encrypter(encrypt.AES(_key));
+        final plain = encrypter.decrypt64(envelope['data'] as String, iv: iv);
+        return jsonDecode(plain) as Map<String, dynamic>;
       }
+      return envelope;
     } catch (_) {}
     return <String, dynamic>{};
   }
 
   static Future<void> write(Map<String, dynamic> map) async {
     try {
-      await _file.writeAsString(jsonEncode(map), flush: true);
+      final prefs = await SharedPreferences.getInstance();
+      final iv = encrypt.IV.fromSecureRandom(16);
+      final encrypter = encrypt.Encrypter(encrypt.AES(_key));
+      final envelope = <String, dynamic>{
+        'v': 1,
+        'iv': iv.base64,
+        'data': encrypter.encrypt(jsonEncode(map), iv: iv).base64,
+      };
+      await prefs.setString('myuni_data', jsonEncode(envelope));
     } catch (_) {}
+  }
+
+  static Future<void> clear() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
   }
 }
 
@@ -44,6 +71,14 @@ class _MyUniAppState extends State<MyUniApp> {
   bool pinLock = false;
   bool locked = false;
   String pin = '1234';
+  String passwordHash = '';
+  bool biometricEnabled = false;
+  String aiProvider = 'OpenAI';
+  String aiApiKey = '';
+  String aiBaseUrl = 'https://api.openai.com/v1';
+  String aiModel = 'gpt-4o-mini';
+  String youtubeApiKey = '';
+  int failedLoginAttempts = 0;
 
   String studentName = 'Abdullah';
   String semester = '2nd Semester';
@@ -95,10 +130,35 @@ class _MyUniAppState extends State<MyUniApp> {
     {'from': 'ai', 'text': 'হ্যালো! আমি MyUni AI Tutor। পড়াশোনার যেকোনো প্রশ্ন লিখুন।'},
   ];
 
+  List<Map<String, dynamic>> documents = [];
+
   @override
   void initState() {
     super.initState();
     _initStore();
+  }
+
+  String _hashText(String value) =>
+      sha256.convert(utf8.encode(value)).toString();
+
+  Future<bool> _authenticateBiometric() async {
+    if (!biometricEnabled) return false;
+    final auth = LocalAuthentication();
+    try {
+      return await auth.authenticate(
+        localizedReason: 'MyUni ডেটা খুলতে biometric verification দিন',
+        options: const AuthenticationOptions(
+          biometricOnly: true,
+          stickyAuth: true,
+        ),
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _deleteAccount() async {
+    await LocalStore.clear();
   }
 
   Future<void> _initStore() async {
@@ -108,6 +168,14 @@ class _MyUniAppState extends State<MyUniApp> {
         darkMode = data['darkMode'] ?? darkMode;
         pinLock = data['pinLock'] ?? pinLock;
         pin = data['pin'] ?? pin;
+        passwordHash = data['passwordHash'] ?? passwordHash;
+        biometricEnabled = data['biometricEnabled'] ?? biometricEnabled;
+        aiProvider = data['aiProvider'] ?? aiProvider;
+        aiApiKey = data['aiApiKey'] ?? aiApiKey;
+        aiBaseUrl = data['aiBaseUrl'] ?? aiBaseUrl;
+        aiModel = data['aiModel'] ?? aiModel;
+        youtubeApiKey = data['youtubeApiKey'] ?? youtubeApiKey;
+        failedLoginAttempts = data['failedLoginAttempts'] ?? failedLoginAttempts;
         locked = pinLock;
         studentName = data['studentName'] ?? studentName;
         semester = data['semester'] ?? semester;
@@ -140,6 +208,12 @@ class _MyUniAppState extends State<MyUniApp> {
         if (data['events'] is List) {
           events = List<Map<String, dynamic>>.from(data['events']);
         }
+        if (data['chat'] is List) {
+          chat = List<Map<String, dynamic>>.from(data['chat']);
+        }
+        if (data['documents'] is List) {
+          documents = List<Map<String, dynamic>>.from(data['documents']);
+        }
       });
     }
     setState(() => ready = true);
@@ -149,6 +223,14 @@ class _MyUniAppState extends State<MyUniApp> {
         'darkMode': darkMode,
         'pinLock': pinLock,
         'pin': pin,
+        'passwordHash': passwordHash,
+        'biometricEnabled': biometricEnabled,
+        'aiProvider': aiProvider,
+        'aiApiKey': aiApiKey,
+        'aiBaseUrl': aiBaseUrl,
+        'aiModel': aiModel,
+        'youtubeApiKey': youtubeApiKey,
+        'failedLoginAttempts': failedLoginAttempts,
         'studentName': studentName,
         'semester': semester,
         'section': section,
@@ -162,6 +244,8 @@ class _MyUniAppState extends State<MyUniApp> {
         'expenses': expenses,
         'tasks': tasks,
         'events': events,
+        'chat': chat,
+        'documents': documents,
       };
 
   Future<void> _save() async {
@@ -195,6 +279,8 @@ class _MyUniAppState extends State<MyUniApp> {
       home: locked
           ? PinLockView(
               correctPin: pin,
+              biometricEnabled: biometricEnabled,
+              onBiometric: _authenticateBiometric,
               onUnlock: () => setState(() => locked = false),
             )
           : HomeShell(state: this),
@@ -204,9 +290,17 @@ class _MyUniAppState extends State<MyUniApp> {
 
 class PinLockView extends StatefulWidget {
   final String correctPin;
+  final bool biometricEnabled;
+  final Future<bool> Function() onBiometric;
   final VoidCallback onUnlock;
 
-  const PinLockView({super.key, required this.correctPin, required this.onUnlock});
+  const PinLockView({
+    super.key,
+    required this.correctPin,
+    required this.biometricEnabled,
+    required this.onBiometric,
+    required this.onUnlock,
+  });
 
   @override
   State<PinLockView> createState() => _PinLockViewState();
@@ -254,6 +348,19 @@ class _PinLockViewState extends State<PinLockView> {
                   child: const Text('Unlock'),
                 ),
               ),
+              if (widget.biometricEnabled) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.fingerprint),
+                    label: const Text('Fingerprint / Face unlock'),
+                    onPressed: () async {
+                      if (await widget.onBiometric()) widget.onUnlock();
+                    },
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -281,6 +388,60 @@ class _HomeShellState extends State<HomeShell> {
     s._save();
     setState(() {});
     s.setState(() {});
+  }
+
+  Future<String> _askAi(String question) async {
+    if (s.aiApiKey.isEmpty) {
+      return 'AI API Key সেট করা নেই। Settings থেকে OpenAI বা Gemini API Key দিন।';
+    }
+
+    try {
+      if (s.aiProvider == 'Gemini') {
+        final model = s.aiModel.isEmpty ? 'gemini-2.0-flash' : s.aiModel;
+        final uri = Uri.parse(
+          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=${s.aiApiKey}',
+        );
+        final response = await http.post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'contents': [
+              {
+                'parts': [
+                  {'text': 'বাংলা ও ইংরেজিতে সহায়ক শিক্ষণীয় উত্তর দিন: $question'},
+                ],
+              },
+            ],
+          }),
+        );
+        if (response.statusCode != 200) return 'Gemini error ${response.statusCode}: ${response.body}';
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        return (((data['candidates'] as List).first['content']['parts'] as List).first['text'] as String);
+      }
+
+      final base = s.aiBaseUrl.trim().replaceFirst(RegExp(r'/$'), '');
+      final uri = Uri.parse(base.endsWith('/chat/completions') ? base : '$base/chat/completions');
+      final response = await http.post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${s.aiApiKey}',
+        },
+        body: jsonEncode({
+          'model': s.aiModel,
+          'messages': [
+            {'role': 'system', 'content': 'You are MyUni AI Tutor. Answer accurately in Bengali and English. Explain difficult ideas step by step.'},
+            {'role': 'user', 'content': question},
+          ],
+          'temperature': 0.5,
+        }),
+      );
+      if (response.statusCode != 200) return 'AI error ${response.statusCode}: ${response.body}';
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return data['choices'][0]['message']['content'] as String;
+    } catch (error) {
+      return 'AI সার্ভিসে সংযোগ করা যায়নি: $error';
+    }
   }
 
   void _sheet(String title, Widget content) {
@@ -751,10 +912,14 @@ class _HomeShellState extends State<HomeShell> {
   void _openSettings() {
     final nameCtrl = TextEditingController(text: s.studentName);
     final pinCtrl = TextEditingController(text: s.pin);
+    final aiKeyCtrl = TextEditingController(text: s.aiApiKey);
+    final aiUrlCtrl = TextEditingController(text: s.aiBaseUrl);
+    final aiModelCtrl = TextEditingController(text: s.aiModel);
+    final youtubeKeyCtrl = TextEditingController(text: s.youtubeApiKey);
     final backup = const JsonEncoder.withIndent('  ').convert(s._asMap());
 
     _sheet(
-      'প্রোফাইল, PIN ও Backup',
+      'প্রোফাইল, Security ও API',
       StatefulBuilder(
         builder: (ctx, setM) => Column(
           mainAxisSize: MainAxisSize.min,
@@ -770,7 +935,49 @@ class _HomeShellState extends State<HomeShell> {
                 setM(() {});
               },
             ),
+            SwitchListTile(
+              title: const Text('Fingerprint / Face Lock'),
+              subtitle: const Text('Device biometric support required'),
+              value: s.biometricEnabled,
+              onChanged: (v) async {
+                if (v) {
+                  final auth = LocalAuthentication();
+                  final supported = await auth.isDeviceSupported();
+                  if (!supported) {
+                    if (ctx.mounted) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(content: Text('এই ডিভাইসে biometric support নেই')),
+                      );
+                    }
+                    return;
+                  }
+                }
+                s.biometricEnabled = v;
+                _refresh();
+                setM(() {});
+              },
+            ),
             TextField(controller: pinCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'PIN Code', border: OutlineInputBorder())),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: s.aiProvider,
+              decoration: const InputDecoration(labelText: 'AI Provider', border: OutlineInputBorder()),
+              items: const [
+                DropdownMenuItem(value: 'OpenAI', child: Text('OpenAI')),
+                DropdownMenuItem(value: 'Gemini', child: Text('Google Gemini')),
+              ],
+              onChanged: (value) {
+                if (value != null) s.aiProvider = value;
+              },
+            ),
+            const SizedBox(height: 8),
+            TextField(controller: aiKeyCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'AI API Key', border: OutlineInputBorder())),
+            const SizedBox(height: 8),
+            TextField(controller: aiUrlCtrl, decoration: const InputDecoration(labelText: 'OpenAI-compatible Base URL', border: OutlineInputBorder())),
+            const SizedBox(height: 8),
+            TextField(controller: aiModelCtrl, decoration: const InputDecoration(labelText: 'AI Model', border: OutlineInputBorder())),
+            const SizedBox(height: 8),
+            TextField(controller: youtubeKeyCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'YouTube Data API Key', border: OutlineInputBorder())),
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
@@ -778,6 +985,13 @@ class _HomeShellState extends State<HomeShell> {
                 onPressed: () {
                   if (nameCtrl.text.trim().isNotEmpty) s.studentName = nameCtrl.text.trim();
                   if (pinCtrl.text.trim().length >= 4) s.pin = pinCtrl.text.trim();
+                  s.passwordHash = pinCtrl.text.trim().isEmpty
+                      ? s.passwordHash
+                      : s._hashText(pinCtrl.text.trim());
+                  s.aiApiKey = aiKeyCtrl.text.trim();
+                  s.aiBaseUrl = aiUrlCtrl.text.trim();
+                  s.aiModel = aiModelCtrl.text.trim();
+                  s.youtubeApiKey = youtubeKeyCtrl.text.trim();
                   _refresh();
                   Navigator.pop(context);
                 },
@@ -796,6 +1010,134 @@ class _HomeShellState extends State<HomeShell> {
                 },
               ),
             ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.delete_forever),
+                label: const Text('Account Data Delete'),
+                onPressed: () async {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: const Text('সব ডেটা মুছে ফেলবেন?'),
+                      content: const Text('এই কাজের পরে local account data পুনরুদ্ধার করা যাবে না।'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('না')),
+                        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('মুছে ফেলুন')),
+                      ],
+                    ),
+                  );
+                  if (confirm == true) {
+                    await s._deleteAccount();
+                    if (ctx.mounted) Navigator.pop(context);
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openDocumentVault() async {
+    final result = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'txt'],
+    );
+    if (result == null) return;
+    for (final file in result.files) {
+      if (file.path != null) {
+        s.documents.add({
+          'name': file.name,
+          'path': file.path,
+          'size': file.size,
+        });
+      }
+    }
+    _refresh();
+  }
+
+  void _openYouTubeSearch() {
+    final queryCtrl = TextEditingController();
+    List<Map<String, dynamic>> videos = [];
+    _sheet(
+      'YouTube Learning',
+      StatefulBuilder(
+        builder: (ctx, setM) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: queryCtrl, decoration: const InputDecoration(labelText: 'Topic বা প্রশ্ন', border: OutlineInputBorder())),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                icon: const Icon(Icons.search),
+                label: const Text('বাংলা ও English ভিডিও খুঁজুন'),
+                onPressed: () async {
+                  if (s.youtubeApiKey.isEmpty) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(content: Text('Settings থেকে YouTube API Key দিন')),
+                    );
+                    return;
+                  }
+                  final uri = Uri.https(
+                    'www.googleapis.com',
+                    '/youtube/v3/search',
+                    {
+                      'part': 'snippet',
+                      'q': queryCtrl.text.trim(),
+                      'type': 'video',
+                      'maxResults': '10',
+                      'key': s.youtubeApiKey,
+                    },
+                  );
+                  try {
+                    final response = await http.get(uri);
+                    if (response.statusCode == 200) {
+                      final data = jsonDecode(response.body) as Map<String, dynamic>;
+                      videos = (data['items'] as List).map<Map<String, dynamic>>((item) {
+                        final snippet = item['snippet'] as Map<String, dynamic>;
+                        final thumbnails = snippet['thumbnails'] as Map<String, dynamic>;
+                        return {
+                          'title': snippet['title'],
+                          'channel': snippet['channelTitle'],
+                          'thumb': thumbnails['medium']?['url'] ?? thumbnails['default']?['url'],
+                          'id': item['id']['videoId'],
+                        };
+                      }).toList();
+                      setM(() {});
+                    } else {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        SnackBar(content: Text('YouTube error ${response.statusCode}')),
+                      );
+                    }
+                  } catch (error) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      SnackBar(content: Text('YouTube সংযোগ ব্যর্থ: $error')),
+                    );
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...videos.map((video) => ListTile(
+                  leading: video['thumb'] == null
+                      ? const Icon(Icons.ondemand_video)
+                      : ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(video['thumb'], width: 72, fit: BoxFit.cover),
+                        ),
+                  title: Text(video['title']),
+                  subtitle: Text(video['channel']),
+                  trailing: const Icon(Icons.open_in_new),
+                  onTap: () => launchUrl(
+                    Uri.parse('https://www.youtube.com/watch?v=${video['id']}'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                )),
           ],
         ),
       ),
@@ -873,6 +1215,8 @@ class _HomeShellState extends State<HomeShell> {
         _tile(Icons.grade, 'পরীক্ষা ও CGPA', 'ফলাফল ও গ্রেড', _openExamsCgpa),
         _tile(Icons.library_books, 'ডিজিটাল লাইব্রেরি', 'নোটস ও গাইড', () => _openNotes(priv: false)),
         _tile(Icons.lock, 'Private Notes', 'ব্যক্তিগত নোটস', () => _openNotes(priv: true)),
+        _tile(Icons.folder_special, 'Document Vault', 'PDF, ছবি ও গুরুত্বপূর্ণ ফাইল', _openDocumentVault),
+        _tile(Icons.smart_display, 'YouTube Learning', 'বিষয়ভিত্তিক শিক্ষা ভিডিও', _openYouTubeSearch),
       ],
     );
   }
@@ -918,14 +1262,21 @@ class _HomeShellState extends State<HomeShell> {
               const SizedBox(width: 8),
               IconButton.filled(
                 icon: const Icon(Icons.send),
-                onPressed: () {
+                onPressed: () async {
                   final q = chatCtrl.text.trim();
                   if (q.isEmpty) return;
                   setState(() {
                     s.chat.add({'from': 'user', 'text': q});
-                    s.chat.add({'from': 'ai', 'text': '"$q" টপিকটি সহজভাবে বুঝতে মূল সূত্র ও উদাহরণ অনুশীলন করুন।'});
+                    s.chat.add({'from': 'ai', 'text': 'চিন্তা করছি...'});
                   });
                   chatCtrl.clear();
+                  final answer = await _askAi(q);
+                  if (!mounted) return;
+                  setState(() {
+                    s.chat.removeLast();
+                    s.chat.add({'from': 'ai', 'text': answer});
+                  });
+                  s._save();
                 },
               ),
             ],
@@ -945,6 +1296,8 @@ class _HomeShellState extends State<HomeShell> {
         _tile(Icons.account_balance_wallet, 'খরচ ও বাজেট', 'দৈনিক খরচ ও বাজেট', _openExpense),
         _tile(Icons.check_circle_outline, 'Daily Planner', 'কাজ ও লক্ষ্য', _openPlanner),
         _tile(Icons.event, 'ইভেন্ট ও রিমাইন্ডার', 'অনুষ্ঠান ও ডেডলাইন', _openEvents),
+        _tile(Icons.folder_special, 'Document Vault', 'ID Card, PDF ও ব্যক্তিগত ফাইল', _openDocumentVault),
+        _tile(Icons.smart_display, 'YouTube Learning', 'বাংলা ও English ভিডিও', _openYouTubeSearch),
         _tile(Icons.person, 'প্রোফাইল, PIN ও Backup', 'তথ্য এডিট ও ব্যাকআপ', _openSettings),
       ],
     );
