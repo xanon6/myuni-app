@@ -5,59 +5,59 @@ import 'package:flutter/services.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const MyUniFreshApp());
+  runApp(const MyUniApp());
 }
 
-class SimpleStorage {
-  static File get _file => File('${Directory.systemTemp.path}/myuni_fresh_data.json');
+class LocalStore {
+  static File get _file =>
+      File('${Directory.systemTemp.path}/myuni_app_store.json');
 
-  static Future> load() async {
+  static Future> read() async {
     try {
       if (await _file.exists()) {
-        final text = await _file.readAsString();
-        if (text.trim().isNotEmpty) {
-          return jsonDecode(text) as Map<String, dynamic>;
+        final raw = await _file.readAsString();
+        if (raw.trim().isNotEmpty) {
+          return jsonDecode(raw) as Map<String, dynamic>;
         }
       }
     } catch (_) {}
     return {};
   }
 
-  static Future<void> save(Map<String, dynamic> data) async {
+  static Future<void> write(Map<String, dynamic> map) async {
     try {
-      await _file.writeAsString(jsonEncode(data), flush: true);
+      await _file.writeAsString(jsonEncode(map), flush: true);
     } catch (_) {}
   }
 }
 
-class MyUniFreshApp extends StatefulWidget {
-  const MyUniFreshApp({super.key});
+class MyUniApp extends StatefulWidget {
+  const MyUniApp({super.key});
 
   @override
-  State<MyUniFreshApp> createState() => _MyUniFreshAppState();
+  State<MyUniApp> createState() => _MyUniAppState();
 }
 
-class _MyUniFreshAppState extends State<MyUniFreshApp> {
-  bool isReady = false;
-  bool darkTheme = true;
-  bool pinLockOn = false;
-  bool lockedNow = false;
+class _MyUniAppState extends State<MyUniApp> {
+  bool ready = false;
+  bool darkMode = true;
+  bool pinLock = false;
+  bool locked = false;
   String pin = '1234';
 
-  String name = 'Abdullah';
-  String semester = '২য় সেমিস্টার';
+  String studentName = 'Abdullah';
+  String semester = '2nd Semester';
   String section = 'Section B';
   String university = 'USTC';
-  String apiKey = '';
 
   List> courses = [
-    {'code': 'EEE-201', 'title': 'Electrical Circuits II', 'credits': 3.0, 'progress': 0.65},
-    {'code': 'MATH-203', 'title': 'Differential Equations', 'credits': 3.0, 'progress': 0.50},
+    {'code': 'EEE-201', 'title': 'Electrical Circuits II', 'credits': 3.0},
+    {'code': 'MATH-203', 'title': 'Differential Equations', 'credits': 3.0},
   ];
 
   List> routines = [
-    {'day': 'Sun', 'time': '09:00 AM', 'subject': 'Electrical Circuits II', 'room': 'Room 302'},
-    {'day': 'Mon', 'time': '10:30 AM', 'subject': 'Differential Equations', 'room': 'Room 204'},
+    {'day': 'Sun', 'time': '09:00 AM', 'subject': 'Electrical Circuits II', 'room': '302'},
+    {'day': 'Mon', 'time': '10:30 AM', 'subject': 'Differential Equations', 'room': '204'},
   ];
 
   List> attendance = [
@@ -67,109 +67,92 @@ class _MyUniFreshAppState extends State<MyUniFreshApp> {
 
   List> assignments = [
     {'title': 'Circuit Lab Report', 'course': 'EEE-201', 'due': 'Tomorrow', 'done': false},
-    {'title': 'Differential Equation Sheet', 'course': 'MATH-203', 'due': 'In 3 days', 'done': false},
   ];
 
   List> exams = [
-    {'title': 'Midterm Exam', 'course': 'EEE-201', 'date': 'In 5 days', 'gpa': 3.75, 'credits': 3.0},
+    {'title': 'Midterm Exam', 'course': 'EEE-201', 'gpa': 3.75, 'credits': 3.0},
   ];
 
-  List> libraryDocs = [
-    {
-      'title': 'Circuit & Math Study Note',
-      'folder': 'Study Notes',
-      'private': false,
-      'content': 'KCL, KVL, Thevenin theorem, and differential equation step checklist.',
-    },
-    {
-      'title': 'Private Document Note',
-      'folder': 'Private Vault',
-      'private': true,
-      'content': 'Confidential personal note or document reference.',
-    },
+  List> notes = [
+    {'title': 'Thevenin & Circuit Note', 'private': false, 'body': 'Open load -> find Vth -> find Rth -> IL = Vth / (Rth + RL).'},
+    {'title': 'Private Vault Note', 'private': true, 'body': 'Protected personal note.'},
   ];
 
   List> expenses = [
-    {'title': 'Monthly Budget', 'amount': 8000.0, 'type': 'budget'},
-    {'title': 'Food & Transport', 'amount': 750.0, 'type': 'expense'},
+    {'title': 'Monthly Budget', 'amount': 8000.0, 'kind': 'budget'},
+    {'title': 'Food & Transport', 'amount': 700.0, 'kind': 'expense'},
   ];
 
-  List> plannerTasks = [
-    {'task': 'Complete 1 study topic & review notes', 'done': false},
+  List> tasks = [
+    {'title': 'Complete study & lab review', 'done': false},
   ];
 
   List> events = [
-    {'title': 'University Seminar & Club Meetup', 'date': 'This Friday'},
-    {'title': 'Birthday Reminder', 'date': 'July 15'},
+    {'title': 'University Seminar & Club Event', 'date': 'This Friday'},
   ];
 
-  List> chatMessages = [
-    {
-      'from': 'ai',
-      'text': 'হ্যালো! আমি MyUni AI Tutor। পড়াশোনার যেকোনো টপিক বা সূত্র নিয়ে প্রশ্ন করুন।',
-    },
+  List> chat = [
+    {'from': 'ai', 'text': 'হ্যালো! আমি MyUni AI Tutor। পড়াশোনার যেকোনো প্রশ্ন লিখুন।'},
   ];
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _initStore();
   }
 
-  Future<void> _loadData() async {
-    final saved = await SimpleStorage.load();
-    if (saved.isNotEmpty) {
+  Future<void> _initStore() async {
+    final data = await LocalStore.read();
+    if (data.isNotEmpty) {
       setState(() {
-        darkTheme = saved['darkTheme'] ?? darkTheme;
-        pinLockOn = saved['pinLockOn'] ?? pinLockOn;
-        pin = saved['pin'] ?? pin;
-        lockedNow = pinLockOn;
-        name = saved['name'] ?? name;
-        semester = saved['semester'] ?? semester;
-        section = saved['section'] ?? section;
-        university = saved['university'] ?? university;
-        apiKey = saved['apiKey'] ?? apiKey;
-        courses = List>.from(saved['courses'] ?? courses);
-        routines = List>.from(saved['routines'] ?? routines);
-        attendance = List>.from(saved['attendance'] ?? attendance);
-        assignments = List>.from(saved['assignments'] ?? assignments);
-        exams = List>.from(saved['exams'] ?? exams);
-        libraryDocs = List>.from(saved['libraryDocs'] ?? libraryDocs);
-        expenses = List>.from(saved['expenses'] ?? expenses);
-        plannerTasks = List>.from(saved['plannerTasks'] ?? plannerTasks);
-        events = List>.from(saved['events'] ?? events);
+        darkMode = data['darkMode'] ?? darkMode;
+        pinLock = data['pinLock'] ?? pinLock;
+        pin = data['pin'] ?? pin;
+        locked = pinLock;
+        studentName = data['studentName'] ?? studentName;
+        semester = data['semester'] ?? semester;
+        section = data['section'] ?? section;
+        university = data['university'] ?? university;
+        if (data['courses'] is List) courses = List>.from(data['courses']);
+        if (data['routines'] is List) routines = List>.from(data['routines']);
+        if (data['attendance'] is List) attendance = List>.from(data['attendance']);
+        if (data['assignments'] is List) assignments = List>.from(data['assignments']);
+        if (data['exams'] is List) exams = List>.from(data['exams']);
+        if (data['notes'] is List) notes = List>.from(data['notes']);
+        if (data['expenses'] is List) expenses = List>.from(data['expenses']);
+        if (data['tasks'] is List) tasks = List>.from(data['tasks']);
+        if (data['events'] is List) events = List>.from(data['events']);
       });
     }
-    setState(() => isReady = true);
+    setState(() => ready = true);
   }
 
-  Map<String, dynamic> _toJsonMap() => {
-        'darkTheme': darkTheme,
-        'pinLockOn': pinLockOn,
+  Map<String, dynamic> _asMap() => {
+        'darkMode': darkMode,
+        'pinLock': pinLock,
         'pin': pin,
-        'name': name,
+        'studentName': studentName,
         'semester': semester,
         'section': section,
         'university': university,
-        'apiKey': apiKey,
         'courses': courses,
         'routines': routines,
         'attendance': attendance,
         'assignments': assignments,
         'exams': exams,
-        'libraryDocs': libraryDocs,
+        'notes': notes,
         'expenses': expenses,
-        'plannerTasks': plannerTasks,
+        'tasks': tasks,
         'events': events,
       };
 
-  Future<void> _saveNow() async {
-    await SimpleStorage.save(_toJsonMap());
+  Future<void> _save() async {
+    await LocalStore.write(_asMap());
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!isReady) {
+    if (!ready) {
       return const MaterialApp(
         debugShowCheckedModeBanner: false,
         home: Scaffold(body: Center(child: CircularProgressIndicator())),
@@ -179,7 +162,7 @@ class _MyUniFreshAppState extends State<MyUniFreshApp> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'MyUni',
-      themeMode: darkTheme ? ThemeMode.dark : ThemeMode.light,
+      themeMode: darkMode ? ThemeMode.dark : ThemeMode.light,
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: const Color(0xFF3A6FF7),
@@ -191,29 +174,29 @@ class _MyUniFreshAppState extends State<MyUniFreshApp> {
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF070B19),
       ),
-      home: lockedNow
-          ? UnlockScreen(
-              expectedPin: pin,
-              onUnlock: () => setState(() => lockedNow = false),
+      home: locked
+          ? PinLockView(
+              correctPin: pin,
+              onUnlock: () => setState(() => locked = false),
             )
-          : MyUniHomeScreen(app: this),
+          : HomeShell(state: this),
     );
   }
 }
 
-class UnlockScreen extends StatefulWidget {
-  final String expectedPin;
+class PinLockView extends StatefulWidget {
+  final String correctPin;
   final VoidCallback onUnlock;
 
-  const UnlockScreen({super.key, required this.expectedPin, required this.onUnlock});
+  const PinLockView({super.key, required this.correctPin, required this.onUnlock});
 
   @override
-  State<UnlockScreen> createState() => _UnlockScreenState();
+  State<PinLockView> createState() => _PinLockViewState();
 }
 
-class _UnlockScreenState extends State<UnlockScreen> {
-  final TextEditingController ctrl = TextEditingController();
-  String msg = '';
+class _PinLockViewState extends State<PinLockView> {
+  final TextEditingController pinCtrl = TextEditingController();
+  String errText = '';
 
   @override
   Widget build(BuildContext context) {
@@ -229,12 +212,12 @@ class _UnlockScreenState extends State<UnlockScreen> {
               const Text('PIN Lock', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
               TextField(
-                controller: ctrl,
+                controller: pinCtrl,
                 obscureText: true,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: 'Enter PIN',
-                  errorText: msg.isEmpty ? null : msg,
+                  errorText: errText.isEmpty ? null : errText,
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -244,10 +227,10 @@ class _UnlockScreenState extends State<UnlockScreen> {
                 height: 48,
                 child: FilledButton(
                   onPressed: () {
-                    if (ctrl.text.trim() == widget.expectedPin) {
+                    if (pinCtrl.text.trim() == widget.correctPin) {
                       widget.onUnlock();
                     } else {
-                      setState(() => msg = 'PIN ভুল হয়েছে');
+                      setState(() => errText = 'ভুল PIN');
                     }
                   },
                   child: const Text('Unlock'),
@@ -261,28 +244,28 @@ class _UnlockScreenState extends State<UnlockScreen> {
   }
 }
 
-class MyUniHomeScreen extends StatefulWidget {
-  final _MyUniFreshAppState app;
+class HomeShell extends StatefulWidget {
+  final _MyUniAppState state;
 
-  const MyUniHomeScreen({super.key, required this.app});
+  const HomeShell({super.key, required this.state});
 
   @override
-  State<MyUniHomeScreen> createState() => _MyUniHomeScreenState();
+  State<HomeShell> createState() => _HomeShellState();
 }
 
-class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
-  int currentTab = 0;
-  final TextEditingController chatInput = TextEditingController();
+class _HomeShellState extends State<HomeShell> {
+  int index = 0;
+  final TextEditingController chatCtrl = TextEditingController();
 
-  _MyUniFreshAppState get a => widget.app;
+  _MyUniAppState get s => widget.state;
 
-  void _updateState() {
-    a._saveNow();
+  void _refresh() {
+    s._save();
     setState(() {});
-    a.setState(() {});
+    s.setState(() {});
   }
 
-  void _openBottomSheet(String title, Widget child) {
+  void _sheet(String title, Widget content) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -301,7 +284,7 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
             children: [
               Text(title, style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
-              child,
+              content,
             ],
           ),
         ),
@@ -309,21 +292,19 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
     );
   }
 
-  void _showCoursesSheet() {
+  void _openCourses() {
     final code = TextEditingController();
     final title = TextEditingController();
     final cr = TextEditingController(text: '3.0');
-    _openBottomSheet(
-      'আমার কোর্স',
+    _sheet(
+      'কোর্সসমূহ',
       StatefulBuilder(
         builder: (ctx, setM) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ...a.courses.map((c) => Card(
-                  child: ListTile(
-                    title: Text('${c['code']} • ${c['title']}'),
-                    subtitle: Text('${c['credits']} Credits • Progress: ${(((c['progress'] as num).toDouble()) * 100).toStringAsFixed(0)}%'),
-                  ),
+            ...s.courses.map((c) => ListTile(
+                  title: Text('${c['code']} • ${c['title']}'),
+                  subtitle: Text('${c['credits']} Credits'),
                 )),
             const Divider(),
             TextField(controller: code, decoration: const InputDecoration(labelText: 'Course Code', border: OutlineInputBorder())),
@@ -337,18 +318,17 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
               child: FilledButton(
                 onPressed: () {
                   if (title.text.trim().isEmpty) return;
-                  a.courses.add({
+                  s.courses.add({
                     'code': code.text.trim().isEmpty ? 'SUB-101' : code.text.trim(),
                     'title': title.text.trim(),
                     'credits': double.tryParse(cr.text) ?? 3.0,
-                    'progress': 0.2,
                   });
-                  _updateState();
+                  _refresh();
                   code.clear();
                   title.clear();
                   setM(() {});
                 },
-                child: const Text('কোর্স যোগ করুন'),
+                child: const Text('যোগ করুন'),
               ),
             ),
           ],
@@ -357,21 +337,20 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
     );
   }
 
-  void _showRoutineSheet() {
+  void _openRoutine() {
     final day = TextEditingController(text: 'Tue');
     final time = TextEditingController(text: '10:00 AM');
     final sub = TextEditingController();
-    final room = TextEditingController(text: 'Room 301');
-    _openBottomSheet(
+    final room = TextEditingController(text: '301');
+    _sheet(
       'ক্লাস রুটিন',
       StatefulBuilder(
         builder: (ctx, setM) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ...a.routines.map((r) => ListTile(
-                  leading: const Icon(Icons.schedule),
+            ...s.routines.map((r) => ListTile(
                   title: Text('${r['day']} • ${r['time']} — ${r['subject']}'),
-                  subtitle: Text(r['room'].toString()),
+                  subtitle: Text('Room ${r['room']}'),
                 )),
             const Divider(),
             TextField(controller: day, decoration: const InputDecoration(labelText: 'Day', border: OutlineInputBorder())),
@@ -387,12 +366,17 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
               child: FilledButton(
                 onPressed: () {
                   if (sub.text.trim().isEmpty) return;
-                  a.routines.add({'day': day.text.trim(), 'time': time.text.trim(), 'subject': sub.text.trim(), 'room': room.text.trim()});
-                  _updateState();
+                  s.routines.add({
+                    'day': day.text.trim(),
+                    'time': time.text.trim(),
+                    'subject': sub.text.trim(),
+                    'room': room.text.trim(),
+                  });
+                  _refresh();
                   sub.clear();
                   setM(() {});
                 },
-                child: const Text('রুটিন যোগ করুন'),
+                child: const Text('যোগ করুন'),
               ),
             ),
           ],
@@ -401,42 +385,40 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
     );
   }
 
-  void _showAttendanceSheet() {
-    _openBottomSheet(
+  void _openAttendance() {
+    _sheet(
       'উপস্থিতি',
       StatefulBuilder(
         builder: (ctx, setM) => Column(
           mainAxisSize: MainAxisSize.min,
-          children: a.attendance.map((item) {
-            final p = item['present'] as int;
-            final t = item['total'] as int;
+          children: s.attendance.map((a) {
+            final p = a['present'] as int;
+            final t = a['total'] as int;
             final pct = t == 0 ? 100.0 : (p / t) * 100.0;
-            return Card(
-              child: ListTile(
-                title: Text(item['course'].toString()),
-                subtitle: Text('$p / $t (${pct.toStringAsFixed(1)}%)'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.check_circle, color: Colors.green),
-                      onPressed: () {
-                        item['present'] = p + 1;
-                        item['total'] = t + 1;
-                        _updateState();
-                        setM(() {});
-                      },
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.cancel, color: Colors.redAccent),
-                      onPressed: () {
-                        item['total'] = t + 1;
-                        _updateState();
-                        setM(() {});
-                      },
-                    ),
-                  ],
-                ),
+            return ListTile(
+              title: Text(a['course'].toString()),
+              subtitle: Text('$p / $t (${pct.toStringAsFixed(1)}%)'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.check_circle, color: Colors.green),
+                    onPressed: () {
+                      a['present'] = p + 1;
+                      a['total'] = t + 1;
+                      _refresh();
+                      setM(() {});
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.cancel, color: Colors.redAccent),
+                    onPressed: () {
+                      a['total'] = t + 1;
+                      _refresh();
+                      setM(() {});
+                    },
+                  ),
+                ],
               ),
             );
           }).toList(),
@@ -445,48 +427,49 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
     );
   }
 
-  void _showAssignmentsSheet() {
+  void _openAssignments() {
     final t = TextEditingController();
     final c = TextEditingController(text: 'EEE-201');
     final d = TextEditingController(text: 'Tomorrow');
-    _openBottomSheet(
+    _sheet(
       'অ্যাসাইনমেন্ট',
       StatefulBuilder(
         builder: (ctx, setM) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ...a.assignments.map((item) => CheckboxListTile(
-                  value: item['done'] == true,
-                  title: Text(item['title'].toString()),
-                  subtitle: Text('${item['course']} • Due: ${item['due']}'),
+            ...s.assignments.map((a) => CheckboxListTile(
+                  value: a['done'] == true,
+                  title: Text(a['title'].toString()),
+                  subtitle: Text('${a['course']} • Due: ${a['due']}'),
                   onChanged: (v) {
-                    item['done'] = v ?? false;
-                    _updateState();
+                    a['done'] = v ?? false;
+                    _refresh();
                     setM(() {});
                   },
                 )),
             const Divider(),
-            TextField(controller: t, decoration: const InputDecoration(labelText: 'Assignment Title', border: OutlineInputBorder())),
+            TextField(controller: t, decoration: const InputDecoration(labelText: 'Title', border: OutlineInputBorder())),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: TextField(controller: c, decoration: const InputDecoration(labelText: 'Course', border: OutlineInputBorder()))),
-                const SizedBox(width: 8),
-                Expanded(child: TextField(controller: d, decoration: const InputDecoration(labelText: 'Due Date', border: OutlineInputBorder()))),
-              ],
-            ),
+            TextField(controller: c, decoration: const InputDecoration(labelText: 'Course', border: OutlineInputBorder())),
+            const SizedBox(height: 8),
+            TextField(controller: d, decoration: const InputDecoration(labelText: 'Due Date', border: OutlineInputBorder())),
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
                 onPressed: () {
                   if (t.text.trim().isEmpty) return;
-                  a.assignments.add({'title': t.text.trim(), 'course': c.text.trim(), 'due': d.text.trim(), 'done': false});
-                  _updateState();
+                  s.assignments.add({
+                    'title': t.text.trim(),
+                    'course': c.text.trim(),
+                    'due': d.text.trim(),
+                    'done': false,
+                  });
+                  _refresh();
                   t.clear();
                   setM(() {});
                 },
-                child: const Text('অ্যাসাইনমেন্ট যোগ করুন'),
+                child: const Text('যোগ করুন'),
               ),
             ),
           ],
@@ -495,65 +478,57 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
     );
   }
 
-  void _showExamsCgpaSheet() {
+  void _openExamsCgpa() {
     final title = TextEditingController();
-    final course = TextEditingController(text: 'EEE-201');
     final gpa = TextEditingController(text: '3.75');
     final cr = TextEditingController(text: '3.0');
 
-    double calcCgpa() {
-      double pts = 0, totalCr = 0;
-      for (final e in a.exams) {
+    double calc() {
+      double pts = 0, tot = 0;
+      for (final e in s.exams) {
         final g = (e['gpa'] as num).toDouble();
         final c = (e['credits'] as num).toDouble();
         pts += g * c;
-        totalCr += c;
+        tot += c;
       }
-      return totalCr == 0 ? 0.0 : pts / totalCr;
+      return tot == 0 ? 0.0 : pts / tot;
     }
 
-    _openBottomSheet(
-      'পরীক্ষা ও CGPA ক্যালকুলেটর',
+    _sheet(
+      'পরীক্ষা ও CGPA',
       StatefulBuilder(
         builder: (ctx, setM) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Card(
               child: ListTile(
-                title: const Text('Calculated CGPA'),
-                trailing: Text(calcCgpa().toStringAsFixed(2), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                title: const Text('CGPA'),
+                trailing: Text(calc().toStringAsFixed(2), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               ),
             ),
-            ...a.exams.map((e) => ListTile(
-                  title: Text('${e['title']} • ${e['course']}'),
-                  subtitle: Text('${e['date']} • GPA: ${e['gpa']} (${e['credits']} Cr)'),
+            ...s.exams.map((e) => ListTile(
+                  title: Text(e['title'].toString()),
+                  subtitle: Text('GPA: ${e['gpa']} • Credits: ${e['credits']}'),
                 )),
             const Divider(),
-            TextField(controller: title, decoration: const InputDecoration(labelText: 'Exam Name', border: OutlineInputBorder())),
+            TextField(controller: title, decoration: const InputDecoration(labelText: 'Exam Title', border: OutlineInputBorder())),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: TextField(controller: course, decoration: const InputDecoration(labelText: 'Course', border: OutlineInputBorder()))),
-                const SizedBox(width: 8),
-                Expanded(child: TextField(controller: gpa, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'GPA', border: OutlineInputBorder()))),
-                const SizedBox(width: 8),
-                Expanded(child: TextField(controller: cr, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Credits', border: OutlineInputBorder()))),
-              ],
-            ),
+            TextField(controller: gpa, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'GPA', border: OutlineInputBorder())),
+            const SizedBox(height: 8),
+            TextField(controller: cr, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Credits', border: OutlineInputBorder())),
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
                 onPressed: () {
                   if (title.text.trim().isEmpty) return;
-                  a.exams.add({
+                  s.exams.add({
                     'title': title.text.trim(),
-                    'course': course.text.trim(),
-                    'date': 'Upcoming',
+                    'course': 'EEE',
                     'gpa': double.tryParse(gpa.text) ?? 3.5,
                     'credits': double.tryParse(cr.text) ?? 3.0,
                   });
-                  _updateState();
+                  _refresh();
                   title.clear();
                   setM(() {});
                 },
@@ -566,43 +541,41 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
     );
   }
 
-  void _showLibrarySheet({required bool isPrivate}) {
+  void _openNotes({required bool priv}) {
     final t = TextEditingController();
-    final n = TextEditingController();
-    _openBottomSheet(
-      isPrivate ? 'Private Notes & Docs' : 'ডিজিটাল লাইব্রেরি',
+    final b = TextEditingController();
+    _sheet(
+      priv ? 'Private Notes' : 'ডিজিটাল লাইব্রেরি',
       StatefulBuilder(
         builder: (ctx, setM) {
-          final list = a.libraryDocs.where((d) => (d['private'] == true) == isPrivate).toList();
+          final list = s.notes.where((n) => (n['private'] == true) == priv).toList();
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ...list.map((d) => Card(
+              ...list.map((n) => Card(
                     child: ListTile(
-                      leading: Icon(isPrivate ? Icons.lock : Icons.menu_book),
-                      title: Text(d['title'].toString()),
-                      subtitle: Text(d['content'].toString()),
+                      title: Text(n['title'].toString()),
+                      subtitle: Text(n['body'].toString()),
                     ),
                   )),
               const Divider(),
               TextField(controller: t, decoration: const InputDecoration(labelText: 'Title', border: OutlineInputBorder())),
               const SizedBox(height: 8),
-              TextField(controller: n, decoration: const InputDecoration(labelText: 'Note / Details', border: OutlineInputBorder())),
+              TextField(controller: b, decoration: const InputDecoration(labelText: 'Note', border: OutlineInputBorder())),
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: () {
                     if (t.text.trim().isEmpty) return;
-                    a.libraryDocs.add({
+                    s.notes.add({
                       'title': t.text.trim(),
-                      'folder': isPrivate ? 'Private' : 'Library',
-                      'private': isPrivate,
-                      'content': n.text.trim().isEmpty ? 'Saved note.' : n.text.trim(),
+                      'private': priv,
+                      'body': b.text.trim().isEmpty ? 'Saved.' : b.text.trim(),
                     });
-                    _updateState();
+                    _refresh();
                     t.clear();
-                    n.clear();
+                    b.clear();
                     setM(() {});
                   },
                   child: const Text('সেভ করুন'),
@@ -615,21 +588,21 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
     );
   }
 
-  void _showExpenseSheet() {
+  void _openExpense() {
     final t = TextEditingController();
-    final amt = TextEditingController();
-    String type = 'expense';
+    final a = TextEditingController();
+    String kind = 'expense';
 
     double bal() {
       double b = 0;
-      for (final x in a.expenses) {
+      for (final x in s.expenses) {
         final v = (x['amount'] as num).toDouble();
-        b += x['type'] == 'budget' ? v : -v;
+        b += x['kind'] == 'budget' ? v : -v;
       }
       return b;
     }
 
-    _openBottomSheet(
+    _sheet(
       'খরচ ও বাজেট',
       StatefulBuilder(
         builder: (ctx, setM) => Column(
@@ -637,43 +610,39 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
           children: [
             Card(
               child: ListTile(
-                title: const Text('Remaining Balance'),
+                title: const Text('Balance'),
                 trailing: Text(bal().toStringAsFixed(0), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               ),
             ),
-            ...a.expenses.map((x) => ListTile(
+            ...s.expenses.map((x) => ListTile(
                   title: Text(x['title'].toString()),
-                  subtitle: Text(x['type'].toString()),
+                  subtitle: Text(x['kind'].toString()),
                   trailing: Text('${x['amount']}'),
                 )),
             const Divider(),
             TextField(controller: t, decoration: const InputDecoration(labelText: 'বিবরণ', border: OutlineInputBorder())),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: TextField(controller: amt, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount', border: OutlineInputBorder()))),
-                const SizedBox(width: 8),
-                DropdownButton<String>(
-                  value: type,
-                  items: const [
-                    DropdownMenuItem(value: 'expense', child: Text('Expense')),
-                    DropdownMenuItem(value: 'budget', child: Text('Budget')),
-                  ],
-                  onChanged: (v) => setM(() => type = v ?? 'expense'),
-                ),
+            TextField(controller: a, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount', border: OutlineInputBorder())),
+            const SizedBox(height: 8),
+            DropdownButton<String>(
+              value: kind,
+              items: const [
+                DropdownMenuItem(value: 'expense', child: Text('Expense')),
+                DropdownMenuItem(value: 'budget', child: Text('Budget')),
               ],
+              onChanged: (v) => setM(() => kind = v ?? 'expense'),
             ),
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
                 onPressed: () {
-                  final v = double.tryParse(amt.text) ?? 0;
-                  if (t.text.trim().isEmpty || v <= 0) return;
-                  a.expenses.add({'title': t.text.trim(), 'amount': v, 'type': type});
-                  _updateState();
+                  final val = double.tryParse(a.text) ?? 0;
+                  if (t.text.trim().isEmpty || val <= 0) return;
+                  s.expenses.add({'title': t.text.trim(), 'amount': val, 'kind': kind});
+                  _refresh();
                   t.clear();
-                  amt.clear();
+                  a.clear();
                   setM(() {});
                 },
                 child: const Text('যোগ করুন'),
@@ -685,32 +654,32 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
     );
   }
 
-  void _showPlannerSheet() {
+  void _openPlanner() {
     final t = TextEditingController();
-    _openBottomSheet(
+    _sheet(
       'Daily Planner',
       StatefulBuilder(
         builder: (ctx, setM) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ...a.plannerTasks.map((p) => CheckboxListTile(
+            ...s.tasks.map((p) => CheckboxListTile(
                   value: p['done'] == true,
-                  title: Text(p['task'].toString()),
+                  title: Text(p['title'].toString()),
                   onChanged: (v) {
                     p['done'] = v ?? false;
-                    _updateState();
+                    _refresh();
                     setM(() {});
                   },
                 )),
             Row(
               children: [
-                Expanded(child: TextField(controller: t, decoration: const InputDecoration(labelText: 'নতুন কাজ...', border: OutlineInputBorder()))),
+                Expanded(child: TextField(controller: t, decoration: const InputDecoration(labelText: 'নতুন কাজ', border: OutlineInputBorder()))),
                 const SizedBox(width: 8),
                 FilledButton(
                   onPressed: () {
                     if (t.text.trim().isEmpty) return;
-                    a.plannerTasks.add({'task': t.text.trim(), 'done': false});
-                    _updateState();
+                    s.tasks.add({'title': t.text.trim(), 'done': false});
+                    _refresh();
                     t.clear();
                     setM(() {});
                   },
@@ -724,22 +693,21 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
     );
   }
 
-  void _showEventsSheet() {
+  void _openEvents() {
     final t = TextEditingController();
     final d = TextEditingController(text: 'Upcoming');
-    _openBottomSheet(
+    _sheet(
       'ইভেন্ট ও রিমাইন্ডার',
       StatefulBuilder(
         builder: (ctx, setM) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ...a.events.map((e) => ListTile(
-                  leading: const Icon(Icons.event),
+            ...s.events.map((e) => ListTile(
                   title: Text(e['title'].toString()),
                   subtitle: Text(e['date'].toString()),
                 )),
             const Divider(),
-            TextField(controller: t, decoration: const InputDecoration(labelText: 'Event / Reminder', border: OutlineInputBorder())),
+            TextField(controller: t, decoration: const InputDecoration(labelText: 'Event', border: OutlineInputBorder())),
             const SizedBox(height: 8),
             TextField(controller: d, decoration: const InputDecoration(labelText: 'Date', border: OutlineInputBorder())),
             const SizedBox(height: 10),
@@ -748,8 +716,8 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
               child: FilledButton(
                 onPressed: () {
                   if (t.text.trim().isEmpty) return;
-                  a.events.add({'title': t.text.trim(), 'date': d.text.trim()});
-                  _updateState();
+                  s.events.add({'title': t.text.trim(), 'date': d.text.trim()});
+                  _refresh();
                   t.clear();
                   setM(() {});
                 },
@@ -762,53 +730,37 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
     );
   }
 
-  void _showBackupProfileSheet() {
-    final nameIn = TextEditingController(text: a.name);
-    final semIn = TextEditingController(text: a.semester);
-    final secIn = TextEditingController(text: a.section);
-    final uniIn = TextEditingController(text: a.university);
-    final pinIn = TextEditingController(text: a.pin);
-    final jsonDump = const JsonEncoder.withIndent('  ').convert(a._toJsonMap());
+  void _openSettings() {
+    final nameCtrl = TextEditingController(text: s.studentName);
+    final pinCtrl = TextEditingController(text: s.pin);
+    final backup = const JsonEncoder.withIndent('  ').convert(s._asMap());
 
-    _openBottomSheet(
+    _sheet(
       'প্রোফাইল, PIN ও Backup',
       StatefulBuilder(
         builder: (ctx, setM) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: nameIn, decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder())),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: TextField(controller: semIn, decoration: const InputDecoration(labelText: 'Semester', border: OutlineInputBorder()))),
-                const SizedBox(width: 8),
-                Expanded(child: TextField(controller: secIn, decoration: const InputDecoration(labelText: 'Section', border: OutlineInputBorder()))),
-                const SizedBox(width: 8),
-                Expanded(child: TextField(controller: uniIn, decoration: const InputDecoration(labelText: 'University', border: OutlineInputBorder()))),
-              ],
-            ),
+            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder())),
             const SizedBox(height: 8),
             SwitchListTile(
               title: const Text('Enable PIN Lock'),
-              value: a.pinLockOn,
+              value: s.pinLock,
               onChanged: (v) {
-                a.pinLockOn = v;
-                _updateState();
+                s.pinLock = v;
+                _refresh();
                 setM(() {});
               },
             ),
-            TextField(controller: pinIn, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'PIN Code', border: OutlineInputBorder())),
+            TextField(controller: pinCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'PIN Code', border: OutlineInputBorder())),
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
                 onPressed: () {
-                  a.name = nameIn.text.trim().isEmpty ? 'Abdullah' : nameIn.text.trim();
-                  a.semester = semIn.text.trim().isEmpty ? '২য় সেমিস্টার' : semIn.text.trim();
-                  a.section = secIn.text.trim().isEmpty ? 'Section B' : secIn.text.trim();
-                  a.university = uniIn.text.trim().isEmpty ? 'USTC' : uniIn.text.trim();
-                  if (pinIn.text.trim().length >= 4) a.pin = pinIn.text.trim();
-                  _updateState();
+                  if (nameCtrl.text.trim().isNotEmpty) s.studentName = nameCtrl.text.trim();
+                  if (pinCtrl.text.trim().length >= 4) s.pin = pinCtrl.text.trim();
+                  _refresh();
                   Navigator.pop(context);
                 },
                 child: const Text('সেভ করুন'),
@@ -821,7 +773,7 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
                 icon: const Icon(Icons.copy),
                 label: const Text('Copy Backup JSON'),
                 onPressed: () {
-                  Clipboard.setData(ClipboardData(text: jsonDump));
+                  Clipboard.setData(ClipboardData(text: backup));
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Backup JSON কপি হয়েছে')));
                 },
               ),
@@ -845,7 +797,7 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
     );
   }
 
-  Widget _homeTab() {
+  Widget _home() {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -856,10 +808,10 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
             const Text('MyUni', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
             const Spacer(),
             IconButton(
-              icon: Icon(a.darkTheme ? Icons.light_mode : Icons.dark_mode),
+              icon: Icon(s.darkMode ? Icons.light_mode : Icons.dark_mode),
               onPressed: () {
-                a.darkTheme = !a.darkTheme;
-                _updateState();
+                s.darkMode = !s.darkMode;
+                _refresh();
               },
             ),
           ],
@@ -874,40 +826,40 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('স্বাগতম, ${a.name}!', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-              Text('${a.semester} • ${a.section} • ${a.university}', style: const TextStyle(color: Colors.white70)),
+              Text('স্বাগতম, ${s.studentName}!', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+              Text('${s.semester} • ${s.section} • ${s.university}', style: const TextStyle(color: Colors.white70)),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        _tile(Icons.assignment, 'অ্যাসাইনমেন্ট', 'কাজ ও জমা দেওয়ার শেষ তারিখ', _showAssignmentsSheet),
-        _tile(Icons.schedule, 'ক্লাস রুটিন', 'ক্লাসের সময়সূচি', _showRoutineSheet),
-        _tile(Icons.fact_check, 'উপস্থিতি', 'প্রতিটি কোর্সের উপস্থিতি', _showAttendanceSheet),
-        _tile(Icons.calculate, 'CGPA / GPA Calculator', 'গ্রেড ও ফলাফলের হিসাব', _showExamsCgpaSheet),
-        _tile(Icons.account_balance_wallet, 'খরচ ও বাজেট', 'দৈনিক ও মাসিক খরচ', _showExpenseSheet),
-        _tile(Icons.check_circle_outline, 'Daily Planner', 'কাজ ও লক্ষ্য', _showPlannerSheet),
+        _tile(Icons.assignment, 'অ্যাসাইনমেন্ট', 'কাজ ও জমা দেওয়ার তারিখ', _openAssignments),
+        _tile(Icons.schedule, 'ক্লাস রুটিন', 'ক্লাসের সময়সূচি', _openRoutine),
+        _tile(Icons.fact_check, 'উপস্থিতি', 'কোর্স অনুযায়ী উপস্থিতি', _openAttendance),
+        _tile(Icons.calculate, 'CGPA Calculator', 'GPA ও CGPA হিসাব', _openExamsCgpa),
+        _tile(Icons.account_balance_wallet, 'খরচ ও বাজেট', 'দৈনিক খরচ ও বাজেট', _openExpense),
+        _tile(Icons.check_circle_outline, 'Daily Planner', 'কাজ ও রিমাইন্ডার', _openPlanner),
       ],
     );
   }
 
-  Widget _studyTab() {
+  Widget _study() {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         const Text('পড়াশোনা', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
-        _tile(Icons.menu_book, 'আমার কোর্স', 'সেমিস্টার ও বিষয় পরিচালনা', _showCoursesSheet),
-        _tile(Icons.schedule, 'ক্লাস রুটিন', 'ক্লাসের সময়সূচি', _showRoutineSheet),
-        _tile(Icons.fact_check, 'উপস্থিতি', 'প্রতিটি কোর্সের উপস্থিতি', _showAttendanceSheet),
-        _tile(Icons.assignment, 'অ্যাসাইনমেন্ট', 'কাজ ও জমা দেওয়ার শেষ তারিখ', _showAssignmentsSheet),
-        _tile(Icons.grade, 'পরীক্ষা ও ফলাফল', 'পরীক্ষার রুটিন ও GPA', _showExamsCgpaSheet),
-        _tile(Icons.library_books, 'ডিজিটাল লাইব্রেরি', 'নোট ও স্টাডি রিসোর্স', () => _showLibrarySheet(isPrivate: false)),
-        _tile(Icons.lock, 'Private Notes', 'ব্যক্তিগত নোটস', () => _showLibrarySheet(isPrivate: true)),
+        _tile(Icons.menu_book, 'কোর্সসমূহ', 'বিষয় ও ক্রেডিট', _openCourses),
+        _tile(Icons.schedule, 'ক্লাস রুটিন', 'দিন ও সময়', _openRoutine),
+        _tile(Icons.fact_check, 'উপস্থিতি', 'উপস্থিতি হিসাব', _openAttendance),
+        _tile(Icons.assignment, 'অ্যাসাইনমেন্ট', 'কাজ পরিচালনা', _openAssignments),
+        _tile(Icons.grade, 'পরীক্ষা ও CGPA', 'ফলাফল ও গ্রেড', _openExamsCgpa),
+        _tile(Icons.library_books, 'ডিজিটাল লাইব্রেরি', 'নোটস ও গাইড', () => _openNotes(priv: false)),
+        _tile(Icons.lock, 'Private Notes', 'ব্যক্তিগত নোটস', () => _openNotes(priv: true)),
       ],
     );
   }
 
-  Widget _aiTab() {
+  Widget _ai() {
     return Column(
       children: [
         const Padding(
@@ -920,21 +872,21 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.all(16),
-            itemCount: a.chatMessages.length,
+            itemCount: s.chat.length,
             itemBuilder: (ctx, i) {
-              final m = a.chatMessages[i];
-              final user = m['from'] == 'user';
+              final m = s.chat[i];
+              final isUser = m['from'] == 'user';
               return Align(
-                alignment: user ? Alignment.centerRight : Alignment.centerLeft,
+                alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.all(12),
                   constraints: const BoxConstraints(maxWidth: 310),
                   decoration: BoxDecoration(
-                    color: user ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.surfaceContainerHighest,
+                    color: isUser ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Text(m['text']!, style: TextStyle(color: user ? Theme.of(context).colorScheme.onPrimary : null)),
+                  child: Text(m['text']!, style: TextStyle(color: isUser ? Theme.of(context).colorScheme.onPrimary : null)),
                 ),
               );
             },
@@ -944,21 +896,18 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
           padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              Expanded(child: TextField(controller: chatInput, decoration: const InputDecoration(hintText: 'প্রশ্ন লিখুন...', border: OutlineInputBorder()))),
+              Expanded(child: TextField(controller: chatCtrl, decoration: const InputDecoration(hintText: 'প্রশ্ন লিখুন...', border: OutlineInputBorder()))),
               const SizedBox(width: 8),
               IconButton.filled(
                 icon: const Icon(Icons.send),
                 onPressed: () {
-                  final q = chatInput.text.trim();
+                  final q = chatCtrl.text.trim();
                   if (q.isEmpty) return;
                   setState(() {
-                    a.chatMessages.add({'from': 'user', 'text': q});
-                    a.chatMessages.add({
-                      'from': 'ai',
-                      'text': '"$q" বিষয়টি বুঝতে মূল সূত্র ও উদাহরণ আলাদা করে অনুশীলন করুন।',
-                    });
+                    s.chat.add({'from': 'user', 'text': q});
+                    s.chat.add({'from': 'ai', 'text': '"$q" টপিকটি সহজভাবে বুঝতে মূল সূত্র ও উদাহরণ অনুশীলন করুন।'});
                   });
-                  chatInput.clear();
+                  chatCtrl.clear();
                 },
               ),
             ],
@@ -968,29 +917,29 @@ class _MyUniHomeScreenState extends State<MyUniHomeScreen> {
     );
   }
 
-  Widget _toolsTab() {
+  Widget _tools() {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         const Text('টুলস ও প্রোফাইল', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
-        _tile(Icons.calculate, 'CGPA / GPA Calculator', 'গ্রেড ও ফলাফলের হিসাব', _showExamsCgpaSheet),
-        _tile(Icons.account_balance_wallet, 'খরচ ও বাজেট', 'দৈনিক ও মাসিক খরচ', _showExpenseSheet),
-        _tile(Icons.check_circle_outline, 'Daily Planner', 'কাজ ও লক্ষ্য', _showPlannerSheet),
-        _tile(Icons.event, 'ইভেন্ট ও রিমাইন্ডার', 'অনুষ্ঠান ও ডেডলাইন', _showEventsSheet),
-        _tile(Icons.person, 'প্রোফাইল, PIN ও Backup', 'তথ্য এডিট ও ব্যাকআপ', _showBackupProfileSheet),
+        _tile(Icons.calculate, 'CGPA Calculator', 'GPA ও CGPA হিসাব', _openExamsCgpa),
+        _tile(Icons.account_balance_wallet, 'খরচ ও বাজেট', 'দৈনিক খরচ ও বাজেট', _openExpense),
+        _tile(Icons.check_circle_outline, 'Daily Planner', 'কাজ ও লক্ষ্য', _openPlanner),
+        _tile(Icons.event, 'ইভেন্ট ও রিমাইন্ডার', 'অনুষ্ঠান ও ডেডলাইন', _openEvents),
+        _tile(Icons.person, 'প্রোফাইল, PIN ও Backup', 'তথ্য এডিট ও ব্যাকআপ', _openSettings),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final pages = [_homeTab(), _studyTab(), _aiTab(), _toolsTab()];
+    final pages = [_home(), _study(), _ai(), _tools()];
     return Scaffold(
-      body: SafeArea(child: pages[currentTab]),
+      body: SafeArea(child: pages[index]),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: currentTab,
-        onDestinationSelected: (i) => setState(() => currentTab = i),
+        selectedIndex: index,
+        onDestinationSelected: (i) => setState(() => index = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'হোম'),
           NavigationDestination(icon: Icon(Icons.school_outlined), selectedIcon: Icon(Icons.school), label: 'পড়াশোনা'),
