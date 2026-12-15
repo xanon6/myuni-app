@@ -21,7 +21,7 @@ class LocalStore {
         }
       }
     } catch (_) {}
-    return {};
+    return <String, dynamic>{};
   }
 
   static Future<void> write(Map<String, dynamic> map) async {
@@ -113,15 +113,33 @@ class _MyUniAppState extends State<MyUniApp> {
         semester = data['semester'] ?? semester;
         section = data['section'] ?? section;
         university = data['university'] ?? university;
-        if (data['courses'] is List) courses = List>.from(data['courses']);
-        if (data['routines'] is List) routines = List>.from(data['routines']);
-        if (data['attendance'] is List) attendance = List>.from(data['attendance']);
-        if (data['assignments'] is List) assignments = List>.from(data['assignments']);
-        if (data['exams'] is List) exams = List>.from(data['exams']);
-        if (data['notes'] is List) notes = List>.from(data['notes']);
-        if (data['expenses'] is List) expenses = List>.from(data['expenses']);
-        if (data['tasks'] is List) tasks = List>.from(data['tasks']);
-        if (data['events'] is List) events = List>.from(data['events']);
+        if (data['courses'] is List) {
+          courses = List>.from(data['courses']);
+        }
+        if (data['routines'] is List) {
+          routines = List>.from(data['routines']);
+        }
+        if (data['attendance'] is List) {
+          attendance = List>.from(data['attendance']);
+        }
+        if (data['assignments'] is List) {
+          assignments = List>.from(data['assignments']);
+        }
+        if (data['exams'] is List) {
+          exams = List>.from(data['exams']);
+        }
+        if (data['notes'] is List) {
+          notes = List>.from(data['notes']);
+        }
+        if (data['expenses'] is List) {
+          expenses = List>.from(data['expenses']);
+        }
+        if (data['tasks'] is List) {
+          tasks = List>.from(data['tasks']);
+        }
+        if (data['events'] is List) {
+          events = List>.from(data['events']);
+        }
       });
     }
     setState(() => ready = true);
